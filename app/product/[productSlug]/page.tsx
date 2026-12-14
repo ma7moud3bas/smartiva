@@ -6,13 +6,15 @@ import {
   SingleProductDynamicFields,
   
 } from "@/components";
-import apiClient from "@/lib/api";
+import { getStoreApi } from "@/lib/server-api";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import React from "react";
 import { FaSquareFacebook } from "react-icons/fa6";
 import { FaSquareXTwitter } from "react-icons/fa6";
 import { FaSquarePinterest } from "react-icons/fa6";
+import SaveProduct from "@/components/SaveProduct";
+import Recommendations from "@/components/Recommendations";
 import { sanitize } from "@/lib/sanitize";
 
 interface ImageItem {
@@ -28,14 +30,16 @@ interface SingleProductPageProps {
 const SingleProductPage = async ({ params }: SingleProductPageProps) => {
   const paramsAwaited = await params;
   // sending API request for a single product with a given product slug
-  const data = await apiClient.get(
+  const data = await getStoreApi(
     `/api/slugs/${paramsAwaited?.productSlug}`
   );
   const product = await data.json();
 
+  if (!data.ok || !product || product.error) notFound();
+
   // sending API request for more than 1 product image if it exists
-  const imagesData = await apiClient.get(
-    `/api/images/${paramsAwaited?.id}`
+  const imagesData = await getStoreApi(
+    `/api/images/${product?.id}`
   );
   const images = await imagesData.json();
 
@@ -73,7 +77,8 @@ const SingleProductPage = async ({ params }: SingleProductPageProps) => {
             <h1 className="text-3xl">{sanitize(product?.title)}</h1>
             <p className="text-xl font-semibold">${product?.price}</p>
             <StockAvailabillity stock={94} inStock={product?.inStock} />
-            <SingleProductDynamicFields product={product} />
+            <SingleProductDynamicFields product={{...product, inStock: product.stockQuantity === 0 ? 0 : product.inStock}} />
+            <SaveProduct product={product} />
             <div className="flex flex-col gap-y-2 max-[500px]:items-center">
              
               <p className="text-lg">
@@ -136,6 +141,7 @@ const SingleProductPage = async ({ params }: SingleProductPageProps) => {
         </div>
         <div className="py-16">
           <ProductTabs product={product} />
+          <Recommendations productId={product.id} />
         </div>
       </div>
     </div>

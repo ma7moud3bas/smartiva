@@ -97,13 +97,11 @@ const AddNewProduct = () => {
     formData.append("uploadedFile", file);
 
     try {
-      const response = await apiClient.post("/api/main-image", {
-        method: "POST",
-        body: formData,
-      });
+      const response = await apiClient.post("/api/main-image", formData);
 
       if (response.ok) {
         const data = await response.json();
+        setProduct((current) => ({ ...current!, mainImage: data.filename }));
       } else {
         console.error("File upload unsuccessfull");
       }
@@ -280,7 +278,6 @@ const AddNewProduct = () => {
             className="file-input file-input-bordered file-input-lg w-full max-w-sm"
             onChange={(e: any) => {
               uploadFile(e.target.files[0]);
-              setProduct({ ...product, mainImage: e.target.files[0].name });
             }}
           />
           {product?.mainImage && (

@@ -57,6 +57,7 @@ const RegisterPage = () => {
         body: JSON.stringify({
           email,
           password,
+          name: [e.target[0].value, e.target[1].value].join(" ").trim(),
         }),
       });
 

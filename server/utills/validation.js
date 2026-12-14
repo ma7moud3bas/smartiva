@@ -1,6 +1,5 @@
 // Server-side validation utilities for payment and order processing
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("./db");
 
 // Validation error class
 class ValidationError extends Error {
@@ -233,7 +232,7 @@ const orderValidation = {
     const trimmedAddress = address.trim();
     
     // Special case for apartment - only 1 character minimum
-    const minLength = fieldName === 'apartment' ? 1 : 5;
+    const minLength = fieldName === 'apartment' ? 1 : ['city', 'country', 'company'].includes(fieldName) ? 2 : 5;
     
     if (trimmedAddress.length < minLength) {
       throw new ValidationError(`${fieldName} must be at least ${minLength} characters`, fieldName);
@@ -347,9 +346,9 @@ const validateOrderData = (orderData) => {
   validatedData.lastname = safeValidate(orderValidation.validateName, orderData.lastname, 'lastname');
   validatedData.email = safeValidate(orderValidation.validateEmail, orderData.email, 'email');
   validatedData.phone = safeValidate(orderValidation.validatePhone, orderData.phone, 'phone');
-  validatedData.company = safeValidate(orderValidation.validateAddress, orderData.company, 'company');
+  validatedData.company = orderData.company ? safeValidate(orderValidation.validateAddress, orderData.company, 'company') : '';
   validatedData.adress = safeValidate(orderValidation.validateAddress, orderData.adress, 'address');
-  validatedData.apartment = safeValidate(orderValidation.validateAddress, orderData.apartment, 'apartment');
+  validatedData.apartment = orderData.apartment ? safeValidate(orderValidation.validateAddress, orderData.apartment, 'apartment') : '';
   validatedData.city = safeValidate(orderValidation.validateAddress, orderData.city, 'city');
   validatedData.country = safeValidate(orderValidation.validateAddress, orderData.country, 'country');
   validatedData.postalCode = safeValidate(orderValidation.validatePostalCode, orderData.postalCode, 'postalCode');

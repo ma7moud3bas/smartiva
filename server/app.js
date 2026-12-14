@@ -44,6 +44,9 @@ const {
   handleServerError
 } = require('./utills/errorHandler');
 
+const { resolveTenant, legacyPermissions } = require("./storefront/tenant");
+const { HttpError, route } = require("./storefront/http");
+const checkout = require("./storefront/checkout");
 const app = express();
 
 // Trust proxy for accurate IP addresses
@@ -96,9 +99,14 @@ const corsOptions = {
 // Apply general rate limiting to all routes
 app.use(generalLimiter);
 
-app.use(express.json());
+app.post("/api/payments/webhook", express.raw({ type: "application/json", limit: "256kb" }),
+  route(checkout.webhook));
+app.use(express.json({ limit: "256kb" }));
 app.use(cors(corsOptions));
-app.use(fileUpload());
+app.use(fileUpload({ limits: { fileSize: 10 * 1024 * 1024 }, abortOnLimit: true }));
+app.use("/api", route(resolveTenant), legacyPermissions);
+app.use("/api/storefront/v1", require("./storefront/router"));
+app.use("/api/platform", require("./storefront/platform"));
 
 // Apply specific rate limiters to different route groups
 app.use("/api/users", userManagementLimiter);
@@ -167,8 +175,20 @@ app.use('*', (req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
+  if (err instanceof HttpError || Number.isInteger(err.status)) {
+    return res.status(err.status).json({ error: err.message });
+  }
+  if (err.code === "P2002") return res.status(409).json({ error: "That record already exists." });
+  if (err.code === "P2025" || err.code === "P2003") {
+    return res.status(404).json({ error: "The referenced record was not found." });
+  }
   handleServerError(err, res, `${req.method} ${req.path}`);
 });
+
+const expiry = setInterval(() => checkout.reconcileExpired().catch((error) => {
+  console.error("Checkout reconciliation failed:", error.message);
+}), 60_000);
+expiry.unref();
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {

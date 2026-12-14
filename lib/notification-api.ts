@@ -1,120 +1,40 @@
-import apiClient from '@/lib/api';
-import { 
-  NotificationFilters, 
-  NotificationResponse, 
-  NotificationCreateInput,
-  BulkActionPayload 
-} from '@/types/notification';
+import apiClient from "@/lib/api";
+import type { NotificationFilters, NotificationResponse, BulkActionPayload, NotificationCreateInput } from "@/types/notification";
+
+const base = "/api/storefront/v1/me";
+
+async function check(response: Response) {
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.error || "The notification request failed.");
+  }
+  return response.status === 204 ? {} : response.json();
+}
 
 export const notificationApi = {
-  /**
-   * Get user notifications with filtering and pagination
-   */
-  async getUserNotifications(
-    userId: string, 
-    filters: NotificationFilters = {}
-  ): Promise<NotificationResponse> {
+  async getUserNotifications(_userId: string, filters: NotificationFilters = {}): Promise<NotificationResponse> {
     const params = new URLSearchParams();
-    
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        params.append(key, value.toString());
-      }
-    });
-    
-    const queryString = params.toString();
-    const endpoint = `/api/notifications/${userId}${queryString ? `?${queryString}` : ''}`;
-    
-    const response = await apiClient.get(endpoint);
-    
-    if (!response.ok) {
-      throw new Error(`Failed to fetch notifications: ${response.statusText}`);
-    }
-    
-    return response.json();
+    for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null) params.set(key, String(value));
+    return check(await apiClient.get(`${base}/notifications?${params}`));
   },
-
-  /**
-   * Get unread notification count for a user
-   */
-  async getUnreadCount(userId: string): Promise<{ unreadCount: number }> {
-    const response = await apiClient.get(`/api/notifications/${userId}/unread-count`);
-    
-    if (!response.ok) {
-      throw new Error(`Failed to fetch unread count: ${response.statusText}`);
-    }
-    
-    return response.json();
+  async getUnreadCount(_userId: string): Promise<{ unreadCount: number }> {
+    return check(await apiClient.get(`${base}/notifications?limit=1`));
   },
-
-  /**
-   * Create a new notification
-   */
   async createNotification(data: NotificationCreateInput) {
-    const response = await apiClient.post('/api/notifications', data);
-    
-    if (!response.ok) {
-      throw new Error(`Failed to create notification: ${response.statusText}`);
-    }
-    
-    return response.json();
+    return check(await apiClient.post("/api/notifications", data));
   },
-
-  /**
-   * Mark notification as read/unread
-   */
   async updateNotification(id: string, isRead: boolean) {
-    const response = await apiClient.put(`/api/notifications/${id}`, { isRead });
-    
-    if (!response.ok) {
-      throw new Error(`Failed to update notification: ${response.statusText}`);
-    }
-    
-    return response.json();
+    return check(await apiClient.request(`${base}/notifications/${encodeURIComponent(id)}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isRead }),
+    }));
   },
-
-  /**
-   * Bulk mark notifications as read
-   */
   async bulkMarkAsRead(payload: BulkActionPayload & { userId: string }) {
-    const response = await apiClient.post('/api/notifications/mark-read', payload);
-    
-    if (!response.ok) {
-      throw new Error(`Failed to mark notifications as read: ${response.statusText}`);
-    }
-    
-    return response.json();
+    return check(await apiClient.post(`${base}/notification-actions/read`, payload));
   },
-
-  /**
-   * Delete single notification
-   */
-  async deleteNotification(id: string, userId: string) {
-    const response = await apiClient.delete(`/api/notifications/${id}`, {
-      body: JSON.stringify({ userId }),
-      headers: { 'Content-Type': 'application/json' }
-    });
-    
-    if (!response.ok) {
-      throw new Error(`Failed to delete notification: ${response.statusText}`);
-    }
-    
-    return response.json();
+  async deleteNotification(id: string, _userId: string) {
+    return check(await apiClient.delete(`${base}/notifications/${encodeURIComponent(id)}`));
   },
-
-  /**
-   * Bulk delete notifications
-   */
   async bulkDeleteNotifications(payload: BulkActionPayload & { userId: string }) {
-    const response = await apiClient.delete('/api/notifications/bulk', {
-      body: JSON.stringify(payload),
-      headers: { 'Content-Type': 'application/json' }
-    });
-    
-    if (!response.ok) {
-      throw new Error(`Failed to delete notifications: ${response.statusText}`);
-    }
-    
-    return response.json();
-  }
+    return check(await apiClient.post(`${base}/notification-actions/delete`, payload));
+  },
 };

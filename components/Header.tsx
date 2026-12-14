@@ -25,7 +25,7 @@ import toast from "react-hot-toast";
 import { useWishlistStore } from "@/app/_zustand/wishlistStore";
 import apiClient from "@/lib/api";
 
-const Header = () => {
+const Header = ({ storeName, themeColor }: { storeName: string; themeColor: string }) => {
   const { data: session, status } = useSession();
   const pathname = usePathname();
   const { wishlist, setWishlist, wishQuantity } = useWishlistStore();
@@ -35,45 +35,18 @@ const Header = () => {
     toast.success("Logout successful!");
   };
 
-  // getting all wishlist items by user id
-  const getWishlistByUserId = async (id: string) => {
-    const response = await apiClient.get(`/api/wishlist/${id}`, {
-      cache: "no-store",
-    });
-    const wishlist = await response.json();
-    const productArray: {
-      id: string;
-      title: string;
-      price: number;
-      image: string;
-      slug:string
-      stockAvailabillity: number;
-    }[] = [];
-
-    return; // temporary disable wishlist fetching while the issue is being resolved
-    
-    wishlist.map((item: any) => productArray.push({id: item?.product?.id, title: item?.product?.title, price: item?.product?.price, image: item?.product?.mainImage, slug: item?.product?.slug, stockAvailabillity: item?.product?.inStock}));
-    
-    setWishlist(productArray);
-  };
-
-  // getting user by email so I can get his user id
-  const getUserByEmail = async () => {
-    if (session?.user?.email) {
-      
-      apiClient.get(`/api/users/email/${session?.user?.email}`, {
-        cache: "no-store",
-      })
-        .then((response) => response.json())
-        .then((data) => {
-          getWishlistByUserId(data?.id);
-        });
-    }
-  };
-
   useEffect(() => {
-    getUserByEmail();
-  }, [session?.user?.email, wishlist.length]);
+    if (!session?.user?.id) { setWishlist([]); return; }
+    let alive = true;
+    apiClient.get("/api/storefront/v1/me/wishlist").then(async (response) => {
+      if (!response.ok || !alive) return;
+      const payload = await response.json();
+      if (alive) setWishlist(payload.items.map((item: {id: string; title: string; price: number; imageUrl: string; slug: string; available: boolean}) => ({
+        id: item.id, title: item.title, price: item.price, image: item.imageUrl, slug: item.slug, stockAvailabillity: Number(item.available),
+      })));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [session?.user?.id, setWishlist]);
 
   return (
     <header className="bg-white">
@@ -81,7 +54,7 @@ const Header = () => {
       {pathname.startsWith("/admin") === false && (
         <div className="h-32 bg-white flex items-center justify-between px-16 max-[1320px]:px-16 max-md:px-6 max-lg:flex-col max-lg:gap-y-7 max-lg:justify-center max-lg:h-60 max-w-screen-2xl mx-auto">
           <Link href="/">
-            <img src="/logo v1 svg.svg" width={300} height={300} alt="singitronic logo" className="relative right-5 max-[1023px]:w-56" />
+            <span className="text-3xl font-extrabold tracking-tight" style={{ color: themeColor }}>{storeName.toUpperCase()}</span>
           </Link>
           <SearchInput />
           <div className="flex gap-x-10 items-center">
@@ -94,13 +67,7 @@ const Header = () => {
       {pathname.startsWith("/admin") === true && (
         <div className="flex justify-between h-32 bg-white items-center px-16 max-[1320px]:px-10  max-w-screen-2xl mx-auto max-[400px]:px-5">
           <Link href="/">
-            <Image
-              src="/logo v1.png"
-              width={130}
-              height={130}
-              alt="singitronic logo"
-              className="w-56 h-auto"
-            />
+            <span className="text-3xl font-extrabold tracking-tight" style={{ color: themeColor }}>{storeName.toUpperCase()}</span>
           </Link>
           <div className="flex gap-x-5 items-center">
             <NotificationBell />

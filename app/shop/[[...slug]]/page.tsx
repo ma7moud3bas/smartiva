@@ -5,10 +5,10 @@ import {
   Breadcrumb,
   Filters,
   Pagination,
-  Products,
   SortBy,
 } from "@/components";
 import React from "react";
+import Products from "@/components/Products";
 import { sanitize } from "@/lib/sanitize";
 
 // improve readabillity of category text, for example category text "smart-watches" will be "smart watches"

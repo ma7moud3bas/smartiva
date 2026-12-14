@@ -1,41 +1,25 @@
-import config from './config';
-
 export const apiClient = {
-  baseUrl: config.apiBaseUrl,
-  
   async request(endpoint: string, options: RequestInit = {}) {
-    const url = `${this.baseUrl}${endpoint}`;
-    
-    const defaultOptions: RequestInit = {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-    };
-    
-    return fetch(url, { ...defaultOptions, ...options });
+    const headers = new Headers(options.headers);
+    if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    return fetch(endpoint, { ...options, headers });
   },
-  
-  // Convenience methods
-  get: (endpoint: string, options?: RequestInit) => 
-    apiClient.request(endpoint, { ...options, method: 'GET' }),
-    
-  post: (endpoint: string, data?: any, options?: RequestInit) =>
+  get: (endpoint: string, options?: RequestInit) =>
+    apiClient.request(endpoint, { ...options, method: "GET" }),
+  post: (endpoint: string, data?: unknown, options?: RequestInit) =>
     apiClient.request(endpoint, {
-      ...options,
-      method: 'POST',
-      body: data ? JSON.stringify(data) : undefined,
+      ...options, method: "POST",
+      body: data instanceof FormData ? data : data === undefined ? options?.body : JSON.stringify(data),
     }),
-    
-  put: (endpoint: string, data?: any, options?: RequestInit) =>
+  put: (endpoint: string, data?: unknown, options?: RequestInit) =>
     apiClient.request(endpoint, {
-      ...options,
-      method: 'PUT',
-      body: data ? JSON.stringify(data) : undefined,
+      ...options, method: "PUT",
+      body: data instanceof FormData ? data : data === undefined ? options?.body : JSON.stringify(data),
     }),
-    
   delete: (endpoint: string, options?: RequestInit) =>
-    apiClient.request(endpoint, { ...options, method: 'DELETE' }),
+    apiClient.request(endpoint, { ...options, method: "DELETE" }),
 };
 
 export default apiClient;

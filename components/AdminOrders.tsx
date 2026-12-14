@@ -43,7 +43,7 @@ const AdminOrders = () => {
               <th>Order ID</th>
               <th>Name and country</th>
               <th>Status</th>
-              <th>Subtotal</th>
+              <th>Order total</th>
               <th>Date</th>
               <th></th>
             </tr>
@@ -81,7 +81,7 @@ const AdminOrders = () => {
                   </td>
 
                   <td>
-                    <p>${order?.total}</p>
+                    <p>${((order.paidTotalMinor ?? order.total * 100) / 100).toFixed(2)}</p>
                   </td>
 
                   <td>{ new Date(Date.parse(order?.dateTime)).toDateString() }</td>
@@ -103,7 +103,7 @@ const AdminOrders = () => {
               <th>Order ID</th>
               <th>Name and country</th>
               <th>Status</th>
-              <th>Subtotal</th>
+              <th>Order total</th>
               <th>Date</th>
               <th></th>
             </tr>

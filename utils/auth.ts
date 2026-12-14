@@ -1,14 +1,6 @@
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { webSession } from "@/lib/web-session";
+export { requireAdmin } from "@/utils/adminAuth";
 
-export async function isAdmin(): Promise<boolean> {
-  const session = await getServerSession(authOptions);
-  return (session as any)?.user?.role === "admin";
-}
-
-export async function requireAdmin() {
-  const admin = await isAdmin();
-  if (!admin) {
-    throw new Error("Admin access required");
-  }
+export async function getSession() {
+  return (await webSession()).session;
 }

@@ -1,5 +1,4 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../utills/db");
 const { validateOrderData, ValidationError } = require('../utills/validation');
 const { createOrderUpdateNotification } = require('../utills/notificationHelpers');
 
@@ -105,7 +104,7 @@ async function createCustomerOrder(request, response) {
       // Fallback: search by email if no userId or user not found
       if (!user) {
         console.log(`🔍 Searching user by email: ${validatedData.email}`);
-        user = await prisma.user.findUnique({
+        user = await prisma.user.findFirst({
           where: { email: validatedData.email }
         });
         if (user) {
@@ -213,47 +212,25 @@ async function updateCustomerOrder(request, response) {
       });
     }
 
-    const updatedOrder = await prisma.customer_order.update({
-      where: {
-        id: existingOrder.id,
-      },
-      data: {
-        name: validatedData.name,
-        lastname: validatedData.lastname,
-        phone: validatedData.phone,
-        email: validatedData.email,
-        company: validatedData.company,
-        adress: validatedData.adress,
-        apartment: validatedData.apartment,
-        postalCode: validatedData.postalCode,
-        status: validatedData.status,
-        city: validatedData.city,
-        country: validatedData.country,
-        orderNotice: validatedData.orderNotice,
-        total: validatedData.total,
-      },
-    });
-
-    // Create notification for status update if status changed
-    if (existingOrder.status !== validatedData.status) {
-      try {
-        const user = await prisma.user.findUnique({
-          where: { email: validatedData.email }
-        });
-        
-        if (user) {
-          await createOrderUpdateNotification(
-            user.id,
-            validatedData.status,
-            updatedOrder.id,
-            validatedData.total
-          );
-          console.log(`📧 Status update notification sent to user: ${user.email} - Status: ${validatedData.status}`);
-        }
-      } catch (notificationError) {
-        console.error('❌ Failed to create status update notification:', notificationError);
+    const { status, total, ...details } = validatedData;
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      const changed = await tx.customer_order.updateMany({
+        where: { id: existingOrder.id, status: { not: status } },
+        data: { status },
+      });
+      const order = await tx.customer_order.update({
+        where: { id: existingOrder.id },
+        data: { ...details, ...(existingOrder.paidTotalMinor === null ? { total } : {}) },
+      });
+      if (changed.count && order.userId) {
+        await tx.notification.create({ data: {
+          userId: order.userId, title: `Order ${status}`,
+          message: `Your order ${order.id.slice(-8).toUpperCase()} is now ${status}.`,
+          type: "ORDER_UPDATE", metadata: { orderId: order.id, status },
+        } });
       }
-    }
+      return order;
+    });
 
     console.log(`Order updated successfully: ID ${updatedOrder.id}`);
 

@@ -1,0 +1,84 @@
+name: smartiva
+
+x-database: &database
+  DATABASE_URL: mysql://smartiva:${MYSQL_PASSWORD:-smartiva-local}@db:3306/smartiva
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: smartiva
+      MYSQL_USER: smartiva
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-smartiva-local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-smartiva-local-root}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 4s
+      timeout: 3s
+      retries: 25
+
+  migrate:
+    build:
+      context: .
+      target: api
+    environment:
+      <<: *database
+      SMARTIVA_DEMO: ${SMARTIVA_DEMO:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-c", "node_modules/.bin/prisma migrate deploy --schema /app/prisma/schema.prisma && if [ \"$$SMARTIVA_DEMO\" = 1 ]; then node scripts/seed-smartiva.js; fi"]
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      <<: *database
+      API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:-local-smartiva-internal-change-at-deployment}
+      SMARTIVA_DEMO: ${SMARTIVA_DEMO:-0}
+      MOBILE_AUTH_SECRET: ${MOBILE_AUTH_SECRET:-local-smartiva-mobile-change-at-deployment}
+      TENANT_BASE_DOMAIN: ${TENANT_BASE_DOMAIN:-lvh.me}
+      SMARTIVA_DEV_HTTP: ${SMARTIVA_DEV_HTTP:-1}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_MODE: ${STRIPE_MODE:-test}
+      CHECKOUT_TAX_BPS: ${CHECKOUT_TAX_BPS:-2000}
+      CHECKOUT_SHIPPING_MINOR: ${CHECKOUT_SHIPPING_MINOR:-500}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    environment:
+      <<: *database
+      API_INTERNAL_URL: http://api:3001
+      API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:-local-smartiva-internal-change-at-deployment}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-local-smartiva-nextauth-change-at-deployment}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3100}
+      TENANT_BASE_DOMAIN: ${TENANT_BASE_DOMAIN:-lvh.me}
+      SMARTIVA_DEV_HTTP: ${SMARTIVA_DEV_HTTP:-1}
+    ports:
+      - "${SMARTIVA_BIND:-127.0.0.1}:${SMARTIVA_PORT:-3100}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  database:
+  uploads:

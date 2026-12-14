@@ -1,10 +1,10 @@
 import { ProductItem, SectionTitle } from "@/components";
-import apiClient from "@/lib/api";
+import { getStoreApi } from "@/lib/server-api";
 import React from "react";
 import { sanitize } from "@/lib/sanitize";
 
 interface Props {
-  searchParams: { search: string };
+  searchParams: Promise<{ search?: string }>;
 }
 
 // sending api request for search results for a given search text
@@ -13,8 +13,8 @@ const SearchPage = async ({ searchParams }: Props) => {
   let products = [];
 
   try {
-    const data = await apiClient.get(
-      `/api/search?query=${sp?.search || ""}`
+    const data = await getStoreApi(
+      `/api/search?query=${encodeURIComponent(sp?.search || "")}`
     );
 
     if (!data.ok) {

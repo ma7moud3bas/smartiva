@@ -1,4 +1,7 @@
-import { CategoryMenu, Hero, Incentives, IntroducingSection, Newsletter, ProductsSection } from "@/components";
+import { Hero, IntroducingSection } from "@/components";
+import CategoryMenu from "@/components/CategoryMenu";
+import ProductsSection from "@/components/ProductsSection";
+import Recommendations from "@/components/Recommendations";
 
 export default function Home() {
   return (
@@ -6,6 +9,7 @@ export default function Home() {
     <Hero />
     <IntroducingSection />
     <CategoryMenu />
+    <Recommendations />
     <ProductsSection />
     </>
   );

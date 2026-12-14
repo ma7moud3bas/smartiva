@@ -14,8 +14,10 @@ datasource db {
 }
 
 model Product {
+  tenantId       String
+  tenant         Tenant                   @relation(fields: [tenantId], references: [id])
   id             String                   @id @default(uuid())
-  slug           String                   @unique
+  slug           String
   title          String
   mainImage      String
   price          Int                      @default(0)
@@ -23,74 +25,121 @@ model Product {
   description    String
   manufacturer   String
   inStock        Int                      @default(1)
+  stockQuantity  Int?
   categoryId     String
-  category       Category                 @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category       Category                 @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Cascade)
   customerOrders customer_order_product[]
+  images         Image[]
   Wishlist       Wishlist[]
 
-  merchantId     String
-  merchant       Merchant @relation(fields: [merchantId], references: [id])
+  merchantId      String
+  merchant        Merchant           @relation(fields: [tenantId, merchantId], references: [tenantId, id])
   // Back relation for bulk upload items
-  bulkUploadItems bulk_upload_item[]      @relation("ProductBulkItems")
+  bulkUploadItems bulk_upload_item[] @relation("ProductBulkItems")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
 }
 
 model Image {
-  imageID   String @id @default(uuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id])
+  imageID   String  @id @default(uuid())
   productID String
+  product   Product @relation(fields: [tenantId, productID], references: [tenantId, id], onDelete: Cascade)
   image     String
+
+  @@unique([tenantId, imageID])
 }
 
 model User {
-  id            String         @id @default(uuid())
-  email         String         @unique
-  password      String?
-  role          String?        @default("user")
-  Wishlist      Wishlist[]
-  notifications Notification[]
+  tenantId          String
+  tenant            Tenant              @relation(fields: [tenantId], references: [id])
+  id                String              @id @default(uuid())
+  email             String
+  password          String?
+  name              String?
+  phone             String?
+  orders            Customer_order[]
+  mobileSessions    MobileSession[]
+  checkoutAttempts  CheckoutAttempt[]
+  role              String?             @default("user")
+  Wishlist          Wishlist[]
+  notifications     Notification[]
   // Back relation for bulk upload batches
   bulkUploadBatches bulk_upload_batch[] @relation("UserBatches")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, email])
 }
 
 model Customer_order {
-  id          String                   @id @default(uuid())
-  name        String
-  lastname    String
-  phone       String
-  email       String
-  company     String
-  adress      String
-  apartment   String
-  postalCode  String
-  dateTime    DateTime?                @default(now())
-  status      String
-  city        String
-  country     String
-  orderNotice String?
-  total       Int
-  products    customer_order_product[]
+  tenantId       String
+  tenant         Tenant                   @relation(fields: [tenantId], references: [id])
+  id             String                   @id @default(uuid())
+  name           String
+  lastname       String
+  phone          String
+  email          String
+  company        String
+  adress         String
+  apartment      String
+  postalCode     String
+  dateTime       DateTime?                @default(now())
+  status         String
+  city           String
+  country        String
+  orderNotice    String?
+  total          Int
+  products       customer_order_product[]
+  userId         String?
+  userTenantId   String?
+  user           User?                    @relation(fields: [userTenantId, userId], references: [tenantId, id], onDelete: SetNull)
+  checkout       CheckoutAttempt?
+  currency       String                   @default("USD")
+  paidTotalMinor Int?
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId, dateTime])
 }
 
 model customer_order_product {
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id])
   id              String         @id @default(uuid())
-  customerOrder   Customer_order @relation(fields: [customerOrderId], references: [id])
+  customerOrder   Customer_order @relation(fields: [tenantId, customerOrderId], references: [tenantId, id])
   customerOrderId String
-  product         Product        @relation(fields: [productId], references: [id])
+  product         Product        @relation(fields: [tenantId, productId], references: [tenantId, id])
   productId       String
   quantity        Int
+  titleSnapshot   String?
+  unitPriceMinor  Int?
+
+  @@unique([tenantId, id])
 }
 
 model Category {
+  tenantId String
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
   id       String    @id @default(uuid())
-  name     String    @unique
+  name     String
   products Product[] // Define a one-to-many relationship
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
 }
 
 model Wishlist {
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id])
   id        String  @id @default(uuid())
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
   productId String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
   userId    String
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId, productId])
 }
 
 enum NotificationType {
@@ -108,9 +157,11 @@ enum NotificationPriority {
 }
 
 model Notification {
+  tenantId  String
+  tenant    Tenant               @relation(fields: [tenantId], references: [id])
   id        String               @id @default(uuid())
   userId    String
-  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User                 @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
   title     String
   message   String               @db.Text
   type      NotificationType
@@ -120,12 +171,16 @@ model Notification {
   createdAt DateTime             @default(now())
   updatedAt DateTime             @updatedAt
 
+  @@unique([tenantId, id])
   @@index([userId])
   @@index([userId, isRead])
   @@index([userId, type])
   @@index([createdAt])
 }
+
 model Merchant {
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
   id          String   @id @default(uuid())
   name        String
   description String?
@@ -138,43 +193,55 @@ model Merchant {
 
   // relasi
   products Product[]
+
+  @@unique([tenantId, id])
 }
 
 model bulk_upload_batch {
-  id         String              @id @default(uuid())
+  tenantId   String
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  id         String             @id @default(uuid())
   fileName   String?
-  createdAt  DateTime            @default(now())
-  status     BulkUploadStatus    @default(PENDING)
-  itemCount  Int                 @default(0)
-  errorCount Int                 @default(0)
+  createdAt  DateTime           @default(now())
+  status     BulkUploadStatus   @default(PENDING)
+  itemCount  Int                @default(0)
+  errorCount Int                @default(0)
   items      bulk_upload_item[]
 
   // optional uploader link if you later associate sessions/users
-  userId String?
-  user   User?                  @relation(name: "UserBatches", fields: [userId], references: [id])
+  userId       String?
+  userTenantId String?
+  user         User?   @relation(name: "UserBatches", fields: [userTenantId, userId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
 }
 
 model bulk_upload_item {
-  id        String            @id @default(uuid())
-  batchId   String
-  batch     bulk_upload_batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  tenantId String
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  id       String            @id @default(uuid())
+  batchId  String
+  batch    bulk_upload_batch @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Cascade)
 
   // created product reference
-  productId String?
-  product   Product?          @relation(name: "ProductBulkItems", fields: [productId], references: [id], onDelete: SetNull)
+  productId       String?
+  productTenantId String?
+  product         Product? @relation(name: "ProductBulkItems", fields: [productTenantId, productId], references: [tenantId, id], onDelete: SetNull)
 
   // snapshot fields for auditing and re-commit edits
-  title         String
-  slug          String
-  price         Int
-  manufacturer  String?
-  description   String?
-  mainImage     String?
-  categoryId    String
-  inStock       Int
+  title        String
+  slug         String
+  price        Int
+  manufacturer String?
+  description  String?
+  mainImage    String?
+  categoryId   String
+  inStock      Int
 
-  status        BulkUploadItemStatus @default(CREATED)
-  error         String?
+  status BulkUploadItemStatus @default(CREATED)
+  error  String?
+
+  @@unique([tenantId, id])
 }
 
 enum BulkUploadStatus {
@@ -188,4 +255,74 @@ enum BulkUploadItemStatus {
   CREATED
   UPDATED
   ERROR
+}
+
+model Tenant {
+  id             String                   @id @default(uuid())
+  slug           String                   @unique
+  name           String
+  themeColor     String                   @default("#0B5ED7")
+  logo           String?
+  isActive       Boolean                  @default(true)
+  demoCoupon     String?
+  products       Product[]
+  images         Image[]
+  users          User[]
+  orders         Customer_order[]
+  orderItems     customer_order_product[]
+  categories     Category[]
+  wishlist       Wishlist[]
+  notifications  Notification[]
+  merchants      Merchant[]
+  bulkBatches    bulk_upload_batch[]
+  bulkItems      bulk_upload_item[]
+  mobileSessions MobileSession[]
+  checkouts      CheckoutAttempt[]
+}
+
+model MobileSession {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  user      User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId])
+}
+
+enum CheckoutStatus {
+  CREATING
+  OPEN
+  PAID
+  EXPIRED
+}
+
+model CheckoutAttempt {
+  id              String          @id @default(uuid())
+  tenantId        String
+  tenant          Tenant          @relation(fields: [tenantId], references: [id])
+  userId          String?
+  userTenantId    String?
+  user            User?           @relation(fields: [userTenantId, userId], references: [tenantId, id], onDelete: SetNull)
+  idempotencyKey  String
+  statusKeyHash   String
+  status          CheckoutStatus  @default(CREATING)
+  checkoutSession String?         @unique
+  paymentIntent   String?         @unique
+  orderId         String?
+  orderTenantId   String?
+  order           Customer_order? @relation(fields: [orderTenantId, orderId], references: [tenantId, id], onDelete: SetNull)
+  snapshot        Json
+  totalMinor      Int
+  currency        String
+  createdAt       DateTime        @default(now())
+  expiresAt       DateTime
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@unique([orderTenantId, orderId])
+  @@index([tenantId, status, expiresAt])
 }

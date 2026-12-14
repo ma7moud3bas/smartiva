@@ -10,7 +10,7 @@ function excludePassword(user) {
 }
 
 const getAllUsers = asyncHandler(async (request, response) => {
-  const users = await prisma.user.findMany({});
+  const users = await prisma.user.findMany({ where: { role: { not: "platform_owner" } } });
   // Exclude password from all users
   const usersWithoutPasswords = users.map(user => excludePassword(user));
   return response.json(usersWithoutPasswords);
@@ -18,6 +18,8 @@ const getAllUsers = asyncHandler(async (request, response) => {
 
 const createUser = asyncHandler(async (request, response) => {
   const { email, password, role } = request.body;
+
+  if (role && !["user", "admin"].includes(role)) throw new AppError("Invalid store role", 400);
 
   // Basic validation
   if (!email || !password) {
@@ -39,7 +41,7 @@ const createUser = asyncHandler(async (request, response) => {
 
   const user = await prisma.user.create({
     data: {
-      email,
+      email: email.trim().toLowerCase(),
       password: hashedPassword,
       role: role || "user",
     },
@@ -62,7 +64,7 @@ const updateUser = asyncHandler(async (request, response) => {
     },
   });
 
-  if (!existingUser) {
+  if (!existingUser || existingUser.role === "platform_owner") {
     throw new AppError("User not found", 404);
   }
 
@@ -73,7 +75,7 @@ const updateUser = asyncHandler(async (request, response) => {
     if (!emailRegex.test(email)) {
       throw new AppError("Invalid email format", 400);
     }
-    updateData.email = email;
+    updateData.email = email.trim().toLowerCase();
   }
   if (password) {
     if (password.length < 8) {
@@ -82,6 +84,7 @@ const updateUser = asyncHandler(async (request, response) => {
     updateData.password = await bcrypt.hash(password, 14);
   }
   if (role) {
+    if (!["user", "admin"].includes(role)) throw new AppError("Invalid store role", 400);
     updateData.role = role;
   }
 
@@ -109,7 +112,7 @@ const deleteUser = asyncHandler(async (request, response) => {
     },
   });
 
-  if (!existingUser) {
+  if (!existingUser || existingUser.role === "platform_owner") {
     throw new AppError("User not found", 404);
   }
 
@@ -149,7 +152,7 @@ const getUserByEmail = asyncHandler(async (request, response) => {
     throw new AppError("Email is required", 400);
   }
 
-  const user = await prisma.user.findUnique({
+  const user = await prisma.user.findFirst({
     where: {
       email: email,
     },

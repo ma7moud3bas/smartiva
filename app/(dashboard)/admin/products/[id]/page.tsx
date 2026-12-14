@@ -87,13 +87,11 @@ const DashboardProductDetails = ({ params }: DashboardProductDetailsProps) => {
     formData.append("uploadedFile", file);
 
     try {
-      const response = await apiClient.post("/api/main-image", {
-        method: "POST",
-        body: formData,
-      });
+      const response = await apiClient.post("/api/main-image", formData);
 
       if (response.ok) {
         const data = await response.json();
+        setProduct((current) => ({ ...current!, mainImage: data.filename }));
       } else {
         toast.error("File upload unsuccessful.");
       }
@@ -277,7 +275,6 @@ const DashboardProductDetails = ({ params }: DashboardProductDetailsProps) => {
 
               if (selectedFile) {
                 uploadFile(selectedFile);
-                setProduct({ ...product!, mainImage: selectedFile.name });
               }
             }}
           />

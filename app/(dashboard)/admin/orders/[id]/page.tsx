@@ -77,9 +77,7 @@ const AdminSingleOrder = () => {
       order?.lastname.length > 0 &&
       order?.phone.length > 0 &&
       order?.email.length > 0 &&
-      order?.company.length > 0 &&
       order?.adress.length > 0 &&
-      order?.apartment.length > 0 &&
       order?.city.length > 0 &&
       order?.country.length > 0 &&
       order?.postalCode.length > 0
@@ -99,13 +97,7 @@ const AdminSingleOrder = () => {
         return;
       }
 
-      apiClient.put(`/api/orders/${order?.id}`, {
-        method: "PUT", // or 'PUT'
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(order),
-      })
+      apiClient.put(`/api/orders/${order?.id}`, order)
         .then((response) => {
           if (response.status === 200) {
             toast.success("Order updated successfuly");
@@ -318,12 +310,14 @@ const AdminSingleOrder = () => {
                 setOrder({
                   ...order,
                   status: e.target.value as
+                    | "pending"
                     | "processing"
                     | "delivered"
                     | "canceled",
                 })
               }
             >
+              <option value="pending">Pending</option>
               <option value="processing">Processing</option>
               <option value="delivered">Delivered</option>
               <option value="canceled">Canceled</option>
@@ -365,11 +359,8 @@ const AdminSingleOrder = () => {
             </div>
           ))}
           <div className="flex flex-col gap-y-2 mt-10">
-            <p className="text-2xl">Subtotal: ${order?.total}</p>
-            <p className="text-2xl">Tax 20%: ${order?.total / 5}</p>
-            <p className="text-2xl">Shipping: $5</p>
             <p className="text-3xl font-semibold">
-              Total: ${order?.total + order?.total / 5 + 5}
+              Order total: ${((order.paidTotalMinor ?? order.total * 100) / 100).toFixed(2)}
             </p>
           </div>
           <div className="flex gap-x-2 max-sm:flex-col mt-5">

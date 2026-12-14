@@ -55,3 +55,7 @@ logs/
 # OS
 Thumbs.db
 .DS_Store
+# Keep checked-in Prisma migration SQL visible.
+!/prisma/migrations/**/migration.sql
+/server/node_modules/
+/uploads/

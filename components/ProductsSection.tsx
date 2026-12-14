@@ -11,14 +11,14 @@
 import React from "react";
 import ProductItem from "./ProductItem";
 import Heading from "./Heading";
-import apiClient from "@/lib/api";
+import { getStoreApi } from "@/lib/server-api";
 
 const ProductsSection = async () => {
   let products = [];
   
   try {
     // sending API request for getting all products
-    const data = await apiClient.get("/api/products");
+    const data = await getStoreApi("/api/products");
     
     if (!data.ok) {
       console.error('Failed to fetch products:', data.statusText);
