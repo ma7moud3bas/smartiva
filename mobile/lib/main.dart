@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'store.dart';
 import 'shopping.dart';
 import 'account.dart';
@@ -30,32 +31,42 @@ class _SmartivaState extends State<Smartiva> {
     listenable: widget.store,
     builder: (context, _) {
       final store = widget.store;
-      final scheme = ColorScheme.fromSeed(seedColor: store.color);
+      final scheme = ColorScheme.fromSeed(seedColor: store.color).copyWith(
+        primary: store.color,
+        onPrimary: store.onPrimary,
+        secondary: store.accent,
+        surface: store.panel,
+        onSurface: store.ink,
+        surfaceContainerLow: store.page,
+        surfaceContainerHighest: store.soft,
+        outline: store.border,
+      );
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: store.name,
         theme: ThemeData(
           colorScheme: scheme,
-          scaffoldBackgroundColor: surface,
+          scaffoldBackgroundColor: store.page,
           useMaterial3: true,
           brightness: Brightness.light,
-          appBarTheme: const AppBarTheme(
-            backgroundColor: surface,
+          appBarTheme: AppBarTheme(
+            backgroundColor: store.panel,
             elevation: 0,
             centerTitle: false,
           ),
           filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
               backgroundColor: store.color,
+              foregroundColor: store.onPrimary,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(store.radius),
               ),
               minimumSize: const Size(0, 47),
             ),
           ),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: surface,
+            fillColor: store.panel,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 13,
@@ -94,6 +105,7 @@ class _ShellState extends State<Shell> {
   }
 
   Future<void> selectOtherStore() async {
+    if (Store.tenantLocked) return;
     final slug = await showDialog<String>(
       context: context,
       builder: (context) => const StoreSlugDialog(),
@@ -135,14 +147,35 @@ class _ShellState extends State<Shell> {
           ? null
           : AppBar(
               titleSpacing: 0,
-              title: Text(
-                store.name.toUpperCase(),
-                style: TextStyle(
-                  color: store.color,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.8,
-                ),
+              title: Row(
+                children: [
+                  if (store.logo case final logo?) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        logo,
+                        width: 30,
+                        height: 30,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, trace) =>
+                            const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      store.name.toUpperCase(),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: store.ink,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.65,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               bottom: const PreferredSize(
                 preferredSize: Size.fromHeight(1),
@@ -213,37 +246,51 @@ class _ShellState extends State<Shell> {
                     openInbox();
                   },
                 ),
-              const Divider(),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text('Switch store'),
-              ),
-              for (final entry in {
-                'smartiva': 'Smartiva',
-                'orbit': 'Orbit Electronics',
-              }.entries)
+              if (store.supportEmail.isNotEmpty)
                 ListTile(
-                  leading: Icon(
-                    entry.key == store.tenant
-                        ? Icons.check_circle
-                        : Icons.storefront_outlined,
-                  ),
-                  title: Text(entry.value),
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (entry.key != store.tenant) {
-                      unawaited(store.selectTenant(entry.key));
-                    }
+                  leading: const Icon(Icons.help_outline),
+                  title: const Text('Contact support'),
+                  onTap: () async {
+                    final opened = await launchUrl(
+                      Uri(scheme: 'mailto', path: store.supportEmail),
+                    );
+                    if (!opened && context.mounted)
+                      message(context, store.supportEmail);
                   },
                 ),
-              ListTile(
-                leading: const Icon(Icons.add_business_outlined),
-                title: const Text('Open another store'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(selectOtherStore());
-                },
-              ),
+              if (!Store.tenantLocked) ...[
+                const Divider(),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text('Switch store'),
+                ),
+                for (final entry in {
+                  'smartiva': 'Smartiva',
+                  'orbit': 'Orbit Electronics',
+                }.entries)
+                  ListTile(
+                    leading: Icon(
+                      entry.key == store.tenant
+                          ? Icons.check_circle
+                          : Icons.storefront_outlined,
+                    ),
+                    title: Text(entry.value),
+                    onTap: () {
+                      Navigator.pop(context);
+                      if (entry.key != store.tenant) {
+                        unawaited(store.selectTenant(entry.key));
+                      }
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.add_business_outlined),
+                  title: const Text('Open another store'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    unawaited(selectOtherStore());
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -266,8 +313,8 @@ class _ShellState extends State<Shell> {
         selectedIndex: tab,
         height: 64,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        backgroundColor: surface,
-        indicatorColor: store.color.withValues(alpha: 0.16),
+        backgroundColor: store.panel,
+        indicatorColor: store.soft,
         onDestinationSelected: (index) => setState(() => tab = index),
         destinations: [
           const NavigationDestination(

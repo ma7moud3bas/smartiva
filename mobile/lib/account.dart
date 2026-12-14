@@ -67,7 +67,7 @@ class _SignInPageState extends State<SignInPage> {
                 ),
                 const SizedBox(height: 9),
                 Text(
-                  'Home  |  $label',
+                  widget.store.name,
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                 ),
               ],
@@ -251,7 +251,7 @@ class ProfilePage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
-            color: canvasBlue,
+            color: store.soft,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Column(

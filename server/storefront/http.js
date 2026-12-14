@@ -1,3 +1,4 @@
+const { resolveBrand } = require("../../shared/branding.cjs");
 const { createHash, timingSafeEqual } = require("node:crypto");
 
 class HttpError extends Error {
@@ -32,8 +33,8 @@ function publicUser(user) {
 }
 
 function storeConfig(tenant) {
-  const { slug, name, themeColor, logo, isActive } = tenant;
-  return { slug, name, themeColor, logo, isActive, currency: "USD" };
+  const { slug, name, themeColor, logo, isActive, customHost } = tenant;
+  return { slug, name, themeColor, logo, isActive, customHost, currency: "USD", brand: resolveBrand(tenant) };
 }
 
 module.exports = { HttpError, route, requireCustomer, secureEqual, hash, text, publicUser, storeConfig };

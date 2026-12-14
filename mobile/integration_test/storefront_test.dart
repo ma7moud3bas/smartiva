@@ -51,7 +51,7 @@ void main() {
     await storage.deleteAll();
     final store = Store(prefs);
     await tester.pumpWidget(Smartiva(store: store));
-    await until(tester, find.text('BROWSE CATEGORIES'));
+    await until(tester, find.text('Browse categories'));
     if (defaultTargetPlatformIsAndroid()) {
       await binding.convertFlutterSurfaceToImage();
     }

@@ -1,0 +1,1 @@
+ALTER TABLE `Tenant` ADD COLUMN `brandProfile` JSON NULL, MODIFY `logo` VARCHAR(512) NULL;

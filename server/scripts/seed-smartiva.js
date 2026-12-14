@@ -115,6 +115,25 @@ async function seed() {
       update: {},
       create: { slug: store.slug, ...info },
     });
+    if (tenant.brandProfile === null) {
+      const orbit = store.slug === "orbit";
+      await platformDb.tenant.update({ where: { id: tenant.id }, data: {
+        logo: orbit ? "/branding/orbit.png" : "/branding/smartiva.png",
+        brandProfile: orbit ? {
+          preset: "orbit", tagline: "Sound, gear and accessories",
+          heroTitle: "Find your frequency.",
+          heroDescription: "Explore personal audio, cameras and the everyday gear that keeps you connected.",
+          searchPlaceholder: "Search audio, cameras and more",
+          heroImage: "/sony speaker image.png",
+        } : {
+          preset: "studio", tagline: "Everyday tech. Better choices.",
+          heroTitle: "Upgrade your everyday.",
+          heroDescription: "Discover phones, computers and wearables selected for work, play, and everything in between.",
+          searchPlaceholder: "Search phones, laptops and more",
+          heroImage: "/watch for banner.png",
+        },
+      } });
+    }
     if (store.coupon && tenant.demoCoupon === null) {
       await platformDb.tenant.update({ where: { id: tenant.id }, data: { demoCoupon: store.coupon } });
     }

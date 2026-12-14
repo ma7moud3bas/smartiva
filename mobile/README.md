@@ -1,16 +1,17 @@
-# smartiva
+# Smartiva Flutter client
 
-A new Flutter project.
+The app loads the selected tenant's logo, color palette, hero, and search text from the shared storefront API. Run the Docker stack in the repository root before launching an emulator.
 
-## Getting Started
+```sh
+flutter pub get
+flutter run --dart-define=STORE_SLUG=smartiva
+flutter run --dart-define=STORE_SLUG=orbit --dart-define=STORE_LOCK=true
+```
 
-This project is a starting point for a Flutter application.
+Set `API_URL` for a deployed endpoint. Use `STORE_LOCK=true` to hide tenant switching in a dedicated mobile build. On supported debug emulators the app defaults to the local Docker port. For launcher names and signing, follow the [native build options](../docs/BRANDING.md#dedicated-mobile-builds).
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter analyze
+flutter test
+flutter drive --driver test_driver/integration.dart --target integration_test/branding_test.dart -d <device-id>
+```

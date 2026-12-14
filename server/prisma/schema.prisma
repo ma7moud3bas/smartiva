@@ -262,7 +262,9 @@ model Tenant {
   slug           String                   @unique
   name           String
   themeColor     String                   @default("#0B5ED7")
-  logo           String?
+  logo           String?                  @db.VarChar(512)
+  brandProfile   Json?
+  customHost     String?                  @unique @db.VarChar(253)
   isActive       Boolean                  @default(true)
   demoCoupon     String?
   products       Product[]

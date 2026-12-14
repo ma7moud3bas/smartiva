@@ -25,13 +25,13 @@ export default function Recommendations({ productId }: { productId?: string }) {
     return () => controller.abort();
   }, [productId]);
   if (!state.items.length) return null;
-  return <section className="mx-auto max-w-screen-2xl px-6 py-9 text-black">
-    <h2 className="mb-5 text-2xl font-bold">{state.heading}</h2>
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      {state.items.map((item) => <Link href={`/product/${item.slug}`} key={item.id} className="flex flex-col gap-2 rounded-lg border p-3 hover:border-blue-500">
-        <img className="h-28 w-full object-contain" src={item.imageUrl} alt="" />
-        <span className="font-semibold">{item.title}</span>
-        <span className="mt-auto text-blue-700">${(item.priceMinor / 100).toFixed(2)}</span>
+  return <section className="store-section store-recommendations">
+    <h2 className="section-title">{state.heading}</h2>
+    <div className="recommendation-grid">
+      {state.items.map((item) => <Link href={`/product/${item.slug}`} key={item.id} className="store-product">
+        <div className="store-product-image"><img src={item.imageUrl} alt="" loading="lazy" /></div><div className="store-product-copy">
+        <h3>{item.title}</h3>
+        <div className="store-product-bottom"><strong>${(item.priceMinor / 100).toFixed(2)}</strong></div></div>
       </Link>)}
     </div>
   </section>;

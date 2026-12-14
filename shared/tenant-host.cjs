@@ -15,4 +15,21 @@ function tenantSlugForHost(host) {
   return null;
 }
 
-module.exports = { tenantSlugForHost };
+function normalizeCustomHost(value) {
+  if (typeof value !== "string") return null;
+  const host = value.trim().toLowerCase();
+  if (host.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) return null;
+  return host;
+}
+
+async function lookupTenant(client, host) {
+  const slug = tenantSlugForHost(host);
+  if (slug) {
+    const primary = await client.tenant.findUnique({ where: { slug } });
+    if (primary) return primary;
+  }
+  const customHost = normalizeCustomHost(String(host ?? "").replace(/:\d+$/, ""));
+  return customHost ? client.tenant.findUnique({ where: { customHost } }) : null;
+}
+
+module.exports = { tenantSlugForHost, normalizeCustomHost, lookupTenant };

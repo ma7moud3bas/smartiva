@@ -1,6 +1,6 @@
 {
-    "name": "smartiva",
-    "short_name": "smartiva",
+    "name": "storefront",
+    "short_name": "storefront",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

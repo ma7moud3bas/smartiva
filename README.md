@@ -1,10 +1,29 @@
 # Smartiva
 
-Smartiva is an electronics storefront based on Singitronic. It includes a Next.js storefront and admin dashboard, a Flutter customer app, and an Express API. Independent stores share one MySQL database. Stripe Checkout takes card payments in the configured Stripe environment.
+Smartiva is a white-label electronics commerce platform. A Flutter customer app and a Next.js storefront use the same Express API and shared MySQL database. Each tenant publishes its own storefront appearance, catalog, and checkout while keeping its customers, orders, and administrative access separate.
+
+## Graduation project team
+
+- Abdallah Mohammad Saad
+- Mahmoud Mohammad Abbas
+- El-sayed Abdelfattah Mohammad
+- Abdelrahman Essam Abdo
+- Mostafa Ahmed Gamal
+
+The team's Smartiva work includes shared-database tenancy, tenant branding and management, the Flutter shopping app, the web storefront redesign, product recommendations, the Stripe checkout flow, and the Docker demo environment.
+
+## Storefronts
+
+| Smartiva · Studio Blue | Orbit Electronics · Orbit Violet |
+| --- | --- |
+| ![Smartiva web storefront](docs/screenshots/web-smartiva.png) | ![Orbit Electronics web storefront](docs/screenshots/web-orbit.png) |
+| <img src="docs/screenshots/mobile-smartiva.png" width="220" alt="Smartiva Flutter storefront"> | <img src="docs/screenshots/mobile-orbit.png" width="220" alt="Orbit Electronics Flutter storefront"> |
+
+See the [narrow web layout](docs/screenshots/web-small.png), [catalog](docs/screenshots/web-catalog.png), [product page](docs/screenshots/web-product.png), and [branding editor](docs/screenshots/web-brand-editor.png).
 
 ## Start the local demo
 
-Copy `.env.example` to `.env` if there is no local configuration. The file is ignored by Git. Leave `SMARTIVA_DEMO=1` to load 84 sample products across two stores, with separate accounts, sample orders, wishlists, and notifications.
+Copy `.env.example` to the Git-ignored `.env`. Set `SMARTIVA_DEMO=1` to seed 84 products, sample orders, and accounts across two stores.
 
 ```sh
 docker compose up -d --build
@@ -12,21 +31,35 @@ docker compose ps
 docker compose logs migrate
 ```
 
-- Smartiva opens at [localhost:3100](http://localhost:3100).
-- Orbit Electronics opens at [orbit.localhost:3100](http://orbit.localhost:3100) in Chrome. [orbit.lvh.me:3100](http://orbit.lvh.me:3100) is another local hostname.
-- The dashboard is at `/admin` under each store. The platform owner manages stores at `/admin/tenants` on Smartiva.
+- Open [Smartiva](http://localhost:3100) and [Orbit Electronics](http://orbit.localhost:3100) in Chrome. [Orbit on lvh.me](http://orbit.lvh.me:3100) is another local hostname.
+- Visit `/admin` on the corresponding tenant host for the tenant dashboard.
+- Visit [platform administration](http://localhost:3100/admin/tenants) as platform owner to provision, brand, suspend, or reactivate stores.
 
-| Role | Demo sign-in | Store |
+| Role | Demo email | Where to sign in |
 | --- | --- | --- |
-| Customer | `shopper@smartiva.demo` | Both stores, separate accounts |
-| Store administrator | `admin@smartiva.demo` | Both stores, separate accounts |
+| Customer | `shopper@smartiva.demo` | Both stores, with separate accounts |
+| Store administrator | `admin@smartiva.demo` | The store being managed |
 | Platform owner | `owner@smartiva.demo` | Smartiva |
 
-All three roles use `SmartivaDemo123!` in the demo. The seed can be run again without duplicating records. Docker persists database data and uploaded assets in volumes. The sample product photographs are bundled upstream store images and illustrate the catalog. [Singitronic repository](https://github.com/Kuzma02/Electronics-eCommerce-Shop-With-Admin-Dashboard-NextJS-NodeJS)
+The demo password is `SmartivaDemo123!`. Rerunning the seed preserves existing records and brand changes. Docker volumes retain MySQL data and uploaded assets.
+
+## Demo flow
+
+1. Open Smartiva and Orbit to compare the home, catalog, and color palettes. In Flutter, use **Switch store** to change between them, or **Open another store** to enter a provisioned slug.
+2. Browse, search, and filter the catalog. Open a product for similar items, then return to Home to see recommendations based on recent views.
+3. Add an item to the cart. Sign in to link the order to your account or continue as a guest. Apply `SMART10` on Smartiva and pay with a Stripe test card.
+4. Open the customer order history. Sign in as the store admin to view and update the order, then check the status and notification in the customer app.
+5. Open **Store branding** in the tenant admin dashboard. Change a preset or edit some copy, save, and reopen that tenant in Flutter. The other tenant keeps its own branding.
+
+## Customize a store
+
+The web-based editor at `/admin/branding` can change the store name, raster logo, theme preset, primary/accent colors, tagline, hero heading/description/image, search placeholder, and support email. The platform owner can also edit these settings and register a custom hostname from the tenant list. Current presets are **Studio Blue**, **Orbit Violet**, and **Grove Green**.
+
+Use HTTPS or a packaged raster image path for logos and hero images, such as `/branding/orbit.png`. Use PNG, JPEG, or WebP for compatibility with both clients. Branding is served with the tenant configuration and applies on the next load. Switch away and back or restart the mobile app to reload settings during a demo. Browser pages use the tenant host, and Flutter uses the selected slug. See [tenant branding and architecture](docs/BRANDING.md) for the data contract, access rules, and verification.
 
 ## Run Flutter
 
-Use Flutter 3.32.5 or newer within the version range in `mobile/pubspec.yaml`. Start the Docker stack first, then open an iOS simulator or Android emulator.
+Use Flutter 3.32.5 or a compatible newer release and start Docker first.
 
 ```sh
 cd mobile
@@ -35,47 +68,40 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-Flutter defaults to `http://127.0.0.1:3100` on iOS Simulator and `http://10.0.2.2:3100` on the Android Emulator. To use another address, run `flutter run -d <device-id> --dart-define=API_URL=https://store.example.com`. A physical device can use a development machine's LAN address if the Docker web port is reachable and the phone is on the same network. Use `SMARTIVA_BIND=0.0.0.0` only when LAN access is needed. Release apps should use the VPS HTTPS origin.
+The defaults are `http://127.0.0.1:3100` on iOS Simulator and `http://10.0.2.2:3100` on Android Emulator. Set `--dart-define=API_URL=https://store.example.com` for a deployed host or a device reachable over the LAN. List a particular brand first with `--dart-define=STORE_SLUG=orbit`. Add `--dart-define=STORE_LOCK=true` for a dedicated client, which fixes the tenant and hides the store switcher. The initial tenant setting of an unlocked build applies to a fresh install.
 
-The hamburger menu switches demo stores and accepts the slug of another provisioned store. Set `--dart-define=STORE_SLUG=orbit` to choose the initial store in a fresh installation. Each store keeps its own cart and recent product history. Profile provides sign-in, account details, wishlist, order history, and notifications. On the cart or checkout screen, guests can pay or sign in first. After Stripe opens in the system browser, return to the app to see the payment outcome.
+Example dedicated Android client:
 
-## Configure Stripe test payments
+```sh
+STORE_APP_NAME="Orbit Electronics" flutter build apk --debug \
+  --dart-define=API_URL=http://10.0.2.2:3100 \
+  --dart-define=STORE_SLUG=orbit --dart-define=STORE_LOCK=true
+```
 
-Use any Stripe sandbox account with Checkout enabled. An unclaimed temporary sandbox expires on the date set by Stripe. Claim it or provision another sandbox before that date if you need it again. Start the Stripe CLI with the same sandbox account used for the server key.
+Native launcher names and icons are set at build time. The store profile controls the branding inside the app. [See the native build options](docs/BRANDING.md#dedicated-mobile-builds).
+
+## Stripe sandbox
+
+Configure `STRIPE_MODE=test` and the sandbox `STRIPE_SECRET_KEY` in the ignored deployment environment. Keep Stripe CLI running and set the webhook signing secret it prints as `STRIPE_WEBHOOK_SECRET`.
 
 ```sh
 stripe login
 stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed \
   --forward-to http://127.0.0.1:3100/api/payments/webhook
+docker compose up -d api
 ```
 
-Set `STRIPE_MODE=test`, the sandbox secret key as `STRIPE_SECRET_KEY`, and the signing secret printed by the CLI as `STRIPE_WEBHOOK_SECRET` in the ignored `.env` file. Restart the API with `docker compose up -d api` after changing these values. Keep the listener running during the local demo. Use Stripe's test values for the [successful and declined card scenarios](https://docs.stripe.com/testing).
+Use [Stripe test cards](https://docs.stripe.com/testing). The API calculates totals and reserves available stock, then opens hosted Checkout. A verified matching payment finalizes one order, and Stripe keeps the card details. The demo uses USD, a $5 shipping charge, illustrative 20% tax, and the Smartiva coupon. Stock, price, shipping, and tax are calculated in the API.
 
-The server quotes checkout using whole cents and checks stock before opening hosted Checkout. Card details are entered on Stripe. A signed Stripe event or a server-side lookup of the same paid session finalizes the order transaction. One recorded payment creates one order. The demo uses USD, $5 shipping, 20% illustrative tax, and a `SMART10` coupon in the primary store.
+## Engineering and operations
 
-## Presentation walkthrough
+- [Branding architecture](docs/BRANDING.md)
+- [Browser, device, and checkout verification](docs/VERIFICATION.md)
+- [VPS deployment, migration, backups, and live Stripe setup](docs/DEPLOYMENT.md)
+- [License](LICENSE)
 
-1. In Flutter, browse a category, use search and filters, open a product, and show Similar products. Browse several products and return to Home to see recommendations based on recently viewed items.
-2. Sign in as the demo shopper, save an item to the wishlist, add it to the cart, and apply `SMART10` on Smartiva. Complete the Stripe test payment and open the order in Profile → Order history.
-3. Open the same store's web admin and find the paid order. Update its status and refresh the customer notifications. Switch to Orbit to show different branding and catalog data. The Smartiva order only appears in its own tenant.
-4. Sign in as platform owner to show store provisioning, branding, and suspension. Reactivate any store suspended during the demo.
-
-## Project structure
-
-| Path | Responsibility |
-| --- | --- |
-| `app/` and `components/` | Next.js storefront, account pages, dashboard, and API gateway |
-| `server/storefront/` | Tenant resolution, mobile auth, catalog, customer account, recommendations, and Stripe |
-| `server/controllers/` | Legacy shop administration endpoints using the request's scoped Prisma client |
-| `shared/tenant-db.cjs` | Tenant filter and write enforcement. Composite foreign keys enforce ownership across relations |
-| `prisma/` | Canonical schema and migration history |
-| `mobile/` | Flutter customer app, in-app inbox, browser-based Checkout and native verification harness |
-| `docs/` | Deployment and upgrade details, plus the original upstream notes |
-
-## Deploy to a VPS
-
-Verify the local acceptance checks before enabling live payments. The [deployment runbook](docs/DEPLOYMENT.md) covers Compose, tenant domains, backups, Stripe environment changes, and the Flutter release URL. The platform uses a single merchant Stripe account. Separate store payouts require a Stripe Connect integration.
-
-## Credits
-
-Smartiva extends the MIT-licensed Singitronic project by Aleksandar Kuzmanović and contributors. The [original project documentation](docs/UPSTREAM.md) describes that baseline. The mobile layout follows the Smartiva design screens supplied in the graduation project report.
+```sh
+node --test server/tests/branding.test.cjs
+npx tsc --noEmit
+cd mobile && flutter analyze && flutter test
+```

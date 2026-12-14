@@ -1,9 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import BrandEditor from "@/components/BrandEditor";
+import type { StoreBrand } from "@/shared/branding.cjs";
 import DashboardSidebar from "@/components/DashboardSidebar";
 
-type Store = { slug: string; name: string; themeColor: string; isActive: boolean };
+type Store = { slug: string; name: string; themeColor: string; isActive: boolean; customHost: string | null; brand: StoreBrand };
 const endpoint = "/api/platform/tenants";
 
 export default function StoreManager() {
@@ -55,25 +57,26 @@ export default function StoreManager() {
       <div className="space-y-3">
         {stores.map((store) => <article key={store.slug} className="flex flex-wrap items-center gap-3 rounded border p-4">
           <div className="mr-auto"><h2 className="font-bold" style={{ color: store.themeColor }}>{store.name}</h2>
-            <p>{store.slug} · {store.isActive ? "Active" : "Suspended"}</p></div>
+            <p>{store.customHost || store.slug} · {store.isActive ? "Active" : "Suspended"}</p></div>
           <button className="btn btn-sm" type="button" onClick={() => setEditing(store)}>Edit branding</button>
           <button className="btn btn-sm" type="button" onClick={() => toggle(store).catch((error: Error) => setNote(error.message))}>
             {store.isActive ? "Suspend" : "Reactivate"}
           </button>
         </article>)}
       </div>
-      <form key={editing?.slug || "new"} className="grid max-w-xl gap-3 rounded border p-5" onSubmit={submit}>
-        <h2 className="text-xl font-bold">{editing ? "Edit store" : "Create a store"}</h2>
+      {editing && <section><h2 className="section-title">Edit {editing.name}</h2><BrandEditor key={editing.slug} initial={editing.brand} customHost={editing.customHost} endpoint={endpoint + "/" + editing.slug} onSave={() => { setNote("Branding saved."); setEditing(undefined); void load(); }} /><button className="btn" onClick={() => setEditing(undefined)}>Cancel edit</button></section>}
+      {!editing && <form className="grid max-w-xl gap-3 rounded border p-5" onSubmit={submit}>
+        <h2 className="text-xl font-bold">Create a store</h2>
         {!editing && <label>Store slug <input className="input input-bordered block w-full" name="slug" required /></label>}
-        <label>Name <input className="input input-bordered block w-full" name="name" defaultValue={editing?.name} required /></label>
-        <label>Theme color <input className="input input-bordered block w-full" name="themeColor" type="color" defaultValue={editing?.themeColor || "#0b5ed7"} /></label>
+        <label>Name <input className="input input-bordered block w-full" name="name"  required /></label>
+        <label>Custom hostname (optional) <input className="input input-bordered block w-full" name="customHost" placeholder="shop.example.com" /></label>
+        <label>Theme color <input className="input input-bordered block w-full" name="themeColor" type="color" defaultValue="#0b5ed7" /></label>
         {!editing && <>
           <label>Administrator email <input className="input input-bordered block w-full" name="email" type="email" required /></label>
           <label>Administrator password <input className="input input-bordered block w-full" name="password" type="password" minLength={12} required /></label>
         </>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>{editing ? "Save store" : "Create store"}</button>
-        {editing && <button className="btn" type="button" onClick={() => setEditing(undefined)}>Cancel edit</button>}
-      </form>
+        <button className="btn btn-primary" type="submit" disabled={busy}>Create store</button>
+      </form>}
     </main>
   </div>;
 }

@@ -1,6 +1,6 @@
 const platformDb = require("../utills/platform-db");
 const db = require("../utills/db");
-const { tenantSlugForHost } = require("../../shared/tenant-host.cjs");
+const { lookupTenant } = require("../../shared/tenant-host.cjs");
 const { HttpError, secureEqual } = require("./http");
 const { readAccessToken } = require("./auth");
 
@@ -14,9 +14,10 @@ async function resolveTenant(request, response, next) {
   if (explicit && (!nativePath || request.get("origin"))) {
     throw new HttpError(400, "Tenant selection uses the storefront host.");
   }
-  const slug = explicit || tenantSlugForHost(host);
-  if (!slug || !tenantSlug.test(slug)) throw new HttpError(404, "Store not found.");
-  const tenant = await platformDb.tenant.findUnique({ where: { slug } });
+  if (explicit && !tenantSlug.test(explicit)) throw new HttpError(404, "Store not found.");
+  const tenant = explicit
+    ? await platformDb.tenant.findUnique({ where: { slug: explicit } })
+    : await lookupTenant(platformDb, host);
   if (!tenant?.isActive) throw new HttpError(404, "Store not found or unavailable.");
   request.tenant = tenant;
   request.storeHost = host;

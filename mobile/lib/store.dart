@@ -44,6 +44,7 @@ class Store extends ChangeNotifier {
     'STORE_SLUG',
     defaultValue: 'smartiva',
   );
+  static const tenantLocked = bool.fromEnvironment('STORE_LOCK');
   String tenant = defaultTenant;
   Json config = {};
   Json? user;
@@ -60,13 +61,48 @@ class Store extends ChangeNotifier {
   int _switchVersion = 0;
   final ValueNotifier<int> recommendationsVersion = ValueNotifier(0);
 
-  String get name => config['name'] as String? ?? 'Smartiva';
-  Color get color {
-    final hex = (config['themeColor'] as String? ?? '#0B5ED7').replaceFirst(
-      '#',
-      '',
-    );
-    return Color(0xff000000 | (int.tryParse(hex, radix: 16) ?? 0x0b5ed7));
+  Json get brand => config['brand'] as Json? ?? {};
+  Json get palette => brand['theme'] as Json? ?? {};
+  String get name => config['name'] as String? ?? 'Store';
+  String get heroTitle =>
+      brand['heroTitle'] as String? ?? 'Find your next favorite.';
+  String get heroDescription => brand['heroDescription'] as String? ?? '';
+  String get tagline => brand['tagline'] as String? ?? '';
+  String get searchPlaceholder =>
+      brand['searchPlaceholder'] as String? ?? 'Search products';
+  String get supportEmail => brand['supportEmail'] as String? ?? '';
+  String? get logo => media(brand['logo']);
+  String? get heroImage => media(brand['heroImage']);
+  double get radius => (palette['radius'] as num?)?.toDouble() ?? 15;
+
+  Color get color => token('primary', 0xff0b5ed7);
+  Color get accent => token('accent', 0xff176dde);
+  Color get inkPrimary => token('textPrimary', 0xff0b5ed7);
+  Color get heroEnd => token('heroEnd', 0xff176dde);
+  Color get onPrimary => token('onPrimary', 0xffffffff);
+  Color get page => token('page', 0xfff4f7fe);
+  Color get panel => token('surface', 0xffffffff);
+  Color get soft => token('soft', 0xffeaf1ff);
+  Color get ink => token('ink', 0xff101b30);
+  Color get muted => token('muted', 0xff4b5b75);
+  Color get border => token('border', 0xffd9e3f4);
+
+  Color token(String name, int fallback) {
+    final raw = palette[name];
+    if (raw is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(raw)) {
+      return Color(fallback);
+    }
+    return Color(0xff000000 | int.parse(raw.substring(1), radix: 16));
+  }
+
+  String? media(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null) return null;
+    if (value.startsWith('/') && !value.startsWith('//')) {
+      return '$apiRoot${uri.toString()}';
+    }
+    return uri.scheme == 'https' && uri.host.isNotEmpty ? uri.toString() : null;
   }
 
   int get count =>
@@ -85,11 +121,13 @@ class Store extends ChangeNotifier {
       )
       .toList();
 
-  Future<void> initialize() =>
-      selectTenant(prefs.getString('store') ?? defaultTenant);
+  Future<void> initialize() => selectTenant(
+    tenantLocked ? defaultTenant : (prefs.getString('store') ?? defaultTenant),
+  );
   String _stored(String kind) => '${kind}_$tenant';
 
   Future<void> selectTenant(String slug) async {
+    if (tenantLocked && slug != defaultTenant) return;
     final generation = ++_switchVersion;
     tenant = slug;
     loading = true;

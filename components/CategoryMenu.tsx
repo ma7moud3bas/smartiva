@@ -1,24 +1,22 @@
-import CategoryItem from "./CategoryItem";
-import Image from "next/image";
-import Heading from "./Heading";
+import Link from "next/link";
+import { FiArrowUpRight, FiCamera, FiGrid, FiHeadphones, FiMonitor, FiSmartphone, FiTablet, FiVolume2, FiWatch } from "react-icons/fi";
 import { getStoreApi } from "@/lib/server-api";
 
-const icons: Record<string, string> = {
-  "smart-phones": "phone icon.png", "tablets": "tablet icon.png", "computers": "laptop icon.png",
-  "smart-watches": "smart watch.png", "cameras": "camera icon.png", "accessories": "mouse icon.png",
-  "earbuds": "ear buds icon.png", "headphones": "headphone icon.png", "speakers": "headphone icon.png",
-};
+const icons = { "smart-phones": FiSmartphone, "tablets": FiTablet, "computers": FiMonitor,
+  "smart-watches": FiWatch, "cameras": FiCamera, "earbuds": FiHeadphones,
+  "headphones": FiHeadphones, "speakers": FiVolume2 };
+
 export default async function CategoryMenu() {
   const response = await getStoreApi("/api/storefront/v1/categories");
-  const result: {items?: {id: string; name: string}[]} = response.ok ? await response.json() : {};
-  if (!result.items?.length) return null;
-  return <section className="bg-blue-600 py-9">
-    <Heading title="BROWSE CATEGORIES" />
-    <div className="mx-auto grid max-w-screen-2xl grid-cols-2 gap-4 px-5 pt-7 md:grid-cols-4 xl:grid-cols-5">
-      {result.items.map((item) => <CategoryItem key={item.id} title={item.name.split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")} href={`/shop/${encodeURIComponent(item.name)}`}>
-        <Image src={`/${icons[item.name] || "mouse icon.png"}`} width={42} height={42} alt="" />
-      </CategoryItem>)}
-    </div>
+  const payload: {items?: {id: string; name: string}[]} = response.ok ? await response.json() : {};
+  return <section id="categories" className="store-section">
+    <div className="store-section-title"><h2 className="section-title">Browse categories</h2><Link href="/shop">View all products <FiArrowUpRight /></Link></div>
+    {payload.items?.length ? <div className="category-tiles">{payload.items.map((item) => {
+      const Icon = icons[item.name as keyof typeof icons] || FiGrid;
+      const name = item.name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+      return <Link key={item.id} href={`/shop/${encodeURIComponent(item.name)}`}>
+        <span className="category-icon"><Icon /></span><span>{name}</span><FiArrowUpRight className="category-arrow" />
+      </Link>;
+    })}</div> : <p className="muted">There are no categories to browse yet.</p>}
   </section>;
 }

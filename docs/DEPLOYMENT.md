@@ -31,7 +31,7 @@ MySQL holds one shared schema. Store-owned tables carry a tenant ID. Per-store u
 2. Set `TENANT_BASE_DOMAIN` to the bare production domain, `NEXTAUTH_URL` to the canonical HTTPS Smartiva origin, `SMARTIVA_DEV_HTTP=0`, and `SMARTIVA_DEMO=0`. Set independent secrets for `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `NEXTAUTH_SECRET`, `API_INTERNAL_SECRET` and `MOBILE_AUTH_SECRET`. Create the production secrets in the deployment environment or an ignored server-side file. Use a URL-safe database password for the Compose database URL. The MySQL bootstrap variables apply when initializing a new volume.
 3. Decide the merchant's production tax and shipping model. Configure `CHECKOUT_TAX_BPS` and `CHECKOUT_SHIPPING_MINOR` only when flat rates match the intended policy. The supplied values are for the demo. A jurisdiction-dependent calculation requires its own production tax integration.
 4. Publish the Stripe webhook at `https://<base-domain>/api/payments/webhook`. Subscribe to `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, and `checkout.session.async_payment_failed`. Point it to the corresponding Stripe environment. Set `STRIPE_MODE=live`, `STRIPE_SECRET_KEY`, and the live endpoint's `STRIPE_WEBHOOK_SECRET` together when switching to live. Keep this switch separate from local verification. [Stripe webhook configuration](https://docs.stripe.com/webhooks)
-5. Run `docker compose up -d --build` on the server and check `docker compose logs migrate` and service health. Provision the initial owner using the command below. Sign in and create other stores, setting their hostname prefix to the slug. Confirm each tenant's catalog and authentication. Configure Flutter to use the production HTTPS URL and rebuild the release application.
+5. Run `docker compose up -d --build` on the server and check `docker compose logs migrate` and service health. Provision the initial owner using the command below. Sign in and create other stores, setting their hostname prefix to the slug. Confirm each tenant's catalog and authentication. For a custom hostname, add it in platform administration, its DNS record, its HTTPS certificate, and the reverse proxy host configuration. Forward that hostname unchanged to Next.js. Separate hostnames use separate browser sessions. Configure Flutter to use the production HTTPS URL and rebuild the release application.
 6. Back up the MySQL and upload volumes and restore into a separate instance as a rehearsal. Retain the migration history and do not delete a volume as an upgrade procedure. Review locally seeded demo fixtures before moving any database to a public server.
 
 ### Provision the first platform owner
@@ -44,11 +44,15 @@ docker compose exec -e SMARTIVA_OWNER_EMAIL -e SMARTIVA_OWNER_PASSWORD api node 
 
 The owner account is provisioned in Smartiva and manages the other tenants there. Choose an email that does not already exist in the primary store.
 
-## Upgrading an upstream database
+## Upgrading an earlier single-store database
 
-1. Take a backup and rehearse on a copy. Compare the recorded Prisma migration history and actual schema. The reconciliation migration covers databases with all 13 upstream migrations and none of the later manual schema additions. For a database previously synchronized with `prisma db push`, compare the actual schema against the reconciliation migration before marking any migration applied. Partial or custom schema changes require a reviewed reconciliation.
+1. Take a backup and rehearse on a copy. Compare the recorded Prisma migration history and actual schema. The reconciliation migration covers databases with the 13 legacy migrations and none of the later manual schema additions. For a database previously synchronized with `prisma db push`, compare the actual schema against the reconciliation migration before marking any migration applied. Partial or custom schema changes require a reviewed reconciliation.
 2. Check for dangling legacy `Image.productID` values before adding the new foreign key. Link or archive orphaned image rows with the store owner's approval. The migration retains one historical wishlist record per account/product pair and backfills existing data to Smartiva. Existing orders without stored account ownership remain in the admin dashboard.
 3. Run the migrations, check row counts, and test logins, the catalog, existing admin orders and images before going live. Restore the snapshot if the rehearsal produces an unexpected result.
+
+## Branding rollout
+
+Publish each domain as a tenant slug under `TENANT_BASE_DOMAIN` or set an exact custom hostname as platform owner. The custom domain still needs DNS, HTTPS, and proxy configuration. Verify its name, logo, palette, favicon, search text, and hero on the tenant host. Update store appearance in the store branding editor, and reopen the mobile client to reload it. Dedicated app builds use the API URL, tenant slug, and optional lock documented in [tenant branding](BRANDING.md). Stripe branding uses the merchant account settings in addition to the tenant name supplied with each payment session.
 
 ## Local API reference
 

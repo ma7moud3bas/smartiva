@@ -120,10 +120,10 @@ class ProductCard extends StatelessWidget {
     final title = product['title'] as String;
     final available = product['available'] == true;
     return Material(
-      color: Colors.white,
+      color: store.panel,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: lineColor),
-        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: store.border),
+        borderRadius: BorderRadius.circular(store.radius),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -136,7 +136,7 @@ class ProductCard extends StatelessWidget {
           children: [
             Expanded(
               child: ColoredBox(
-                color: canvasBlue,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: ProductImage(
@@ -194,14 +194,14 @@ class ProductCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: store.color,
+                            color: store.inkPrimary,
                           ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Add $title to cart',
                         visualDensity: VisualDensity.compact,
-                        color: store.color,
+                        color: store.inkPrimary,
                         onPressed: available
                             ? () {
                                 try {
@@ -243,27 +243,13 @@ class _HomePageState extends State<HomePage> {
     load();
   }
 
-  void load() => data = Future.wait([
-    store.request('/categories'),
-    store.request('/products', query: {'limit': '4', 'stock': 'available'}),
-  ]);
+  void load() => data = Future.wait([store.request('/categories')]);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Json>>(
     future: data,
     builder: (context, snapshot) {
-      final categoryItems = rows(snapshot.data?.first['items']);
-      final featured = rows(snapshot.data?.last['items']);
-      final shortcuts = [...categoryItems]
-        ..sort((a, b) {
-          const order = ['smart-phones', 'tablets', 'accessories', 'computers'];
-          int rank(Json item) {
-            final position = order.indexOf(item['name'] as String);
-            return position < 0 ? order.length : position;
-          }
-
-          return rank(a).compareTo(rank(b));
-        });
+      final categories = rows(snapshot.data?.first['items']);
       return RefreshIndicator(
         onRefresh: () async {
           setState(load);
@@ -273,167 +259,169 @@ class _HomePageState extends State<HomePage> {
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(top: 14, bottom: 12),
           children: [
-            Container(
-              constraints: const BoxConstraints(minHeight: 390),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.lerp(store.color, Colors.black, 0.18)!,
-                    Color.lerp(store.color, Colors.white, 0.08)!,
-                  ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [store.color, store.heroEnd],
+                  ),
+                  borderRadius: BorderRadius.circular(store.radius + 6),
                 ),
-              ),
-              padding: const EdgeInsets.fromLTRB(17, 64, 17, 60),
-              alignment: Alignment.centerLeft,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'THE PRODUCT OF THE FUTURE',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 13),
-                  const Text(
-                    'Experience the next generation of wearable technology. Precision engineering meets sophisticated design in our latest flagship series.',
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.46,
-                      color: Color(0xffe7eeff),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(19, 22, 19, 15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: store.color,
-                        ),
-                        onPressed: () {
-                          if (featured.isEmpty) {
-                            widget.onCategory('');
-                            return;
-                          }
-                          open(
-                            context,
-                            ProductPage(
-                              store: store,
-                              slug: featured.first['slug'] as String,
-                            ),
-                          );
-                        },
-                        child: const Text('BUY NOW'),
-                      ),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(7),
+                      if (store.tagline.isNotEmpty)
+                        Text(
+                          store.tagline,
+                          style: TextStyle(
+                            color: store.onPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+                      const SizedBox(height: 6),
+                      Text(
+                        store.heroTitle,
+                        style: TextStyle(
+                          color: store.onPrimary,
+                          fontSize: 33,
+                          fontWeight: FontWeight.w900,
+                          height: 1.02,
+                          letterSpacing: -1.1,
+                        ),
+                      ),
+                      if (store.heroDescription.isNotEmpty) ...[
+                        const SizedBox(height: 9),
+                        Text(
+                          store.heroDescription,
+                          style: TextStyle(color: store.onPrimary, height: 1.4),
+                        ),
+                      ],
+                      const SizedBox(height: 13),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: store.panel,
+                          foregroundColor: store.ink,
+                        ),
                         onPressed: () => widget.onCategory(''),
-                        child: const Text('LEARN MORE'),
+                        label: const Text('Shop products'),
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                      ),
+                      if (store.heroImage case final image?)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Image.network(
+                            image,
+                            height: 121,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, trace) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 20, 15, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Browse categories',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 22,
+                            letterSpacing: -.6,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => widget.onCategory(''),
+                        child: const Text('View all'),
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            ColoredBox(
-              color: Color.lerp(store.color, Colors.black, 0.22)!,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 26, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'BROWSE CATEGORIES',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        letterSpacing: 2.4,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    if (shortcuts.isNotEmpty)
-                      Row(
-                        children: [
-                          for (final item in shortcuts.take(3))
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                ),
-                                child: Material(
-                                  color: Colors.white.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: () => widget.onCategory(
-                                      item['name'] as String,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 3,
-                                        vertical: 17,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Icon(
-                                            categoryIcon(
-                                              item['name'] as String,
-                                            ),
-                                            color: Colors.white,
-                                          ),
-                                          const SizedBox(height: 11),
-                                          Text(
-                                            categoryLabel(
-                                              item['name'] as String,
-                                            ),
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 12,
-                                            ),
-                                            maxLines: 1,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                  if (categories.isNotEmpty)
+                    GridView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 7,
+                            mainAxisSpacing: 7,
+                            mainAxisExtent: 84,
+                          ),
+                      itemCount: categories.take(6).length,
+                      itemBuilder: (context, index) {
+                        final category = categories[index]['name'] as String;
+                        final radius = BorderRadius.circular(store.radius);
+                        return Material(
+                          color: store.panel,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: radius,
+                            side: BorderSide(color: store.border),
+                          ),
+                          child: InkWell(
+                            borderRadius: radius,
+                            onTap: () => widget.onCategory(category),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: store.soft,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Icon(
+                                    categoryIcon(category),
+                                    color: store.inkPrimary,
+                                    size: 18,
                                   ),
                                 ),
-                              ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  categoryLabel(category),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: store.ink,
+                                  ),
+                                ),
+                              ],
                             ),
-                        ],
-                      )
-                    else if (snapshot.connectionState ==
-                        ConnectionState.waiting)
-                      const Center(
-                        child: CircularProgressIndicator(color: Colors.white),
-                      )
-                    else if (snapshot.hasError)
-                      TextButton(
-                        onPressed: () => setState(load),
-                        child: const Text(
-                          'Retry categories',
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      ),
-                  ],
-                ),
+                          ),
+                        );
+                      },
+                    )
+                  else if (snapshot.connectionState == ConnectionState.waiting)
+                    const Padding(
+                      padding: EdgeInsets.all(15),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (snapshot.hasError)
+                    TextButton(
+                      onPressed: () => setState(load),
+                      child: const Text('Retry categories'),
+                    )
+                  else
+                    const Text('No categories to browse yet.'),
+                ],
               ),
             ),
             ValueListenableBuilder(
@@ -707,9 +695,9 @@ class _CatalogPageState extends State<CatalogPage> {
                       controller: input,
                       autofocus: true,
                       textInputAction: TextInputAction.search,
-                      decoration: const InputDecoration(
-                        hintText: 'Search electronics',
-                        prefixIcon: Icon(Icons.search),
+                      decoration: InputDecoration(
+                        hintText: widget.store.searchPlaceholder,
+                        prefixIcon: const Icon(Icons.search),
                       ),
                       onSubmitted: (value) {
                         debounce?.cancel();
@@ -924,7 +912,9 @@ class _ProductPageState extends State<ProductPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: ColoredBox(
-                        color: canvasBlue,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
                         child: SizedBox(
                           height: 280,
                           width: double.infinity,

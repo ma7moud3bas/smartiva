@@ -107,6 +107,18 @@ app.use(fileUpload({ limits: { fileSize: 10 * 1024 * 1024 }, abortOnLimit: true 
 app.use("/api", route(resolveTenant), legacyPermissions);
 app.use("/api/storefront/v1", require("./storefront/router"));
 app.use("/api/platform", require("./storefront/platform"));
+const { storeConfig } = require("./storefront/http");
+const { brandChanges } = require("./storefront/branding");
+const platformDb = require("./utills/platform-db");
+app.get("/api/branding", (request, response) => response.json(storeConfig(request.tenant)));
+app.patch("/api/branding", route(async (request, response) => {
+  const tenant = await platformDb.tenant.update({
+    where: { id: request.tenant.id },
+    data: brandChanges(request.body, request.tenant),
+  });
+  response.json(storeConfig(tenant));
+}));
+
 
 // Apply specific rate limiters to different route groups
 app.use("/api/users", userManagementLimiter);
